@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aA8QHLV7eFV81yjwN/YRi07hK54d/a0aG/l2fSW/7Kc='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="訪問情報">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3f6f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1a1b" media="(prefers-color-scheme: dark)">
+<title>訪問情報</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  /* 色は nursing-record-tool と同じ役割。外部フォントは使わない */
+  :root {
+    --bg: #f3f6f6; --surface: #ffffff; --fg: #17292b; --muted: #5b6f72; --line: #d3dedf;
+    --accent: #0d6b6e; --accent-fg: #ffffff; --accent-soft: #dcefef;
+    --warn: #a4521a; --warn-soft: #f6e8dc;
+    --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1a1b; --surface: #17262a; --fg: #e4eeee; --muted: #93a8aa; --line: #2b4044;
+      --accent: #5ec2c4; --accent-fg: #07201f; --accent-soft: #1d3a3d;
+      --warn: #e0a070; --warn-soft: #3a2a1d;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: var(--font); font-size: 16px; line-height: 1.6;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(210px + env(safe-area-inset-bottom, 0px));
+  }
+  .wrap { max-width: 720px; margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
+  h1 { font-size: 1.4rem; margin: 0; line-height: 1.3; }
+  .ver { margin: 2px 0 0; font-size: .75rem; color: var(--muted); }
+  .privacy { margin: 10px 0 0; font-size: .82rem; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
+
+  #form { display: flex; flex-direction: column; gap: 22px; }
+  .lines { display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: .8rem; letter-spacing: .04em; color: var(--muted); }
+  textarea {
+    font: inherit; font-size: 16px; color: var(--fg); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px;
+    width: 100%; min-width: 0; resize: none; overflow: hidden; line-height: 1.5; display: block;
+  }
+  textarea:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chip {
+    font: inherit; font-size: .9rem; line-height: 1.4; background: var(--surface); color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 999px; padding: 6px 16px; min-height: 38px; cursor: pointer;
+  }
+  .chip:active { background: var(--accent-soft); }
+
+  .block { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 2px solid var(--fg); }
+  .block h2 { font-size: 1rem; margin: 0; line-height: 1.4; }
+  .rows { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; align-items: flex-start; gap: 4px; }
+  .dot { flex: none; width: 1.2em; padding-top: 8px; font-size: 1.1rem; font-weight: 700; color: var(--fg); text-align: center; }
+  .row textarea { flex: 1; }
+
+  .btn {
+    font: inherit; font-size: .9rem; background: transparent; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 6px; padding: 8px 14px; min-height: 40px; cursor: pointer;
+  }
+  .btn:active { background: var(--accent-soft); }
+  .btn.danger { color: var(--warn); border-color: var(--warn); }
+  .btn.danger:active { background: var(--warn-soft); }
+  .btn.danger[data-armed="1"] { background: var(--warn); color: var(--surface); font-weight: 700; }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+  .btn.add { align-self: flex-start; }
+  .del { flex: none; min-height: 40px; padding: 6px 10px; font-size: .8rem; }
+
+  .preview summary { color: var(--accent); cursor: pointer; min-height: 40px; padding: 8px 0; }
+  .preview pre {
+    margin: 4px 0 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    font: inherit; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text;
+  }
+
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: var(--surface); border-top: 1px solid var(--line);
+    padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .bar-in { max-width: 720px; margin-inline: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .status { flex: 1 1 100%; margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.4; }
+  .saveerr { flex: 1 1 100%; margin: 0; font-size: .8rem; color: var(--warn); background: var(--warn-soft); border-radius: 6px; padding: 6px 10px; }
+  .btns { flex: 1 1 100%; display: flex; gap: 8px; }
+  .sidepreview { display: none; }
+  .bar .btn { min-height: 46px; }
+  .bar .btn.primary { flex: 1 1 160px; font-size: 1rem; }
+  [hidden] { display: none !important; }
+
+  /* PC: 左で入力、右に文章とボタンを常に表示 */
+  @media (min-width: 900px) {
+    body { padding: 28px 456px 48px 32px; }
+    .wrap { max-width: 820px; }
+    .lines { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+    .preview { display: none; }
+    .bar {
+      left: auto; right: 24px; top: 24px; bottom: 24px; width: 400px;
+      border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+    }
+    .bar-in { height: 100%; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+    .status, .saveerr, .btns { flex: none; }
+    .sidepreview {
+      display: block; flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0;
+      padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+      font: inherit; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+  }
+
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top, 0px));
+    background: var(--fg); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: .9rem; z-index: 10;
+    max-width: calc(100% - 32px); text-align: center;
+  }
+  .copybuf { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>訪問情報</h1>
+    <p class="ver" id="ver"></p>
+    <p class="privacy">入力内容はこの端末の中にだけ保存されます。使い終わったら全部クリア</p>
+  </header>
+  <div id="form"></div>
+  <details class="preview">
+    <summary>コピーされる文章を見る</summary>
+    <pre id="preview"></pre>
+  </details>
+</div>
+<div class="bar">
+  <div class="bar-in">
+    <p id="missing" class="status"></p>
+    <p id="saveerr" class="saveerr" hidden>この端末に保存できませんでした。入力とコピーはそのまま使えます</p>
+    <div class="btns">
+      <button type="button" id="clear" class="btn danger">全部クリア</button>
+      <button type="button" id="copy" class="btn primary">まとめてコピー</button>
+    </div>
+    <pre id="sidepreview" class="sidepreview" aria-label="コピーされる文章"></pre>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<textarea id="copybuf" class="copybuf" readonly tabindex="-1" aria-hidden="true"></textarea>
+<script>
+'use strict';
+// ---- 定数 ----
+const VERSION = '2026-12-11d'; // sw.js の VERSION と必ず一緒に上げる
+const STORAGE_KEY = 'houmon-info:record';
+const SCHEMA_VERSION = 1;
+const LINE_FIELDS = [
+  { id: 'address', label: '住所' },
+  { id: 'contact', label: '連絡先' },
+  { id: 'parking', label: '駐車場所' },
+  { id: 'visitTime', label: '訪問可能時間' },
+  { id: 'preContact', label: '事前連絡の有無', helpers: ['あり', 'なし'] },
+  { id: 'stay', label: '滞在時間', helpers: ['短時間', '30分'] },
+];
+const BLOCKS = [
+  { id: 'patient', title: '患者状態', short: '患者状態', rows: 1 },
+  { id: 'todo', title: 'やること', short: 'やること', rows: 3 },
+  { id: 'medicine', title: '薬届/薬セットの有無/方法', short: '薬', rows: 1 },
+  { id: 'caution', title: '注意事項', short: '注意事項', rows: 1 },
+  { id: 'prep', title: '事前準備の有無/訪問前に草加事務所に行く必要があるか等', short: '事前準備', rows: 1 },
+];
+
+// ---- 純粋関数（DOM に触らない） ----
+function createEmptyRecord() {
+  const fields = {};
+  LINE_FIELDS.forEach((f) => { fields[f.id] = ''; });
+  const blocks = {};
+  BLOCKS.forEach((b) => { blocks[b.id] = Array(b.rows).fill(''); });
+  return { schema: SCHEMA_VERSION, fields, blocks };
+}
+
+function normalizeRecord(raw) {
+  const rec = createEmptyRecord();
+  if (!raw || typeof raw !== 'object' || raw.schema !== SCHEMA_VERSION) return rec;
+  LINE_FIELDS.forEach((f) => {
+    const v = raw.fields && raw.fields[f.id];
+    if (typeof v === 'string') rec.fields[f.id] = v;
+  });
+  BLOCKS.forEach((b) => {
+    const v = raw.blocks && raw.blocks[b.id];
+    if (Array.isArray(v)) {
+      const rows = v.filter((x) => typeof x === 'string');
+      if (rows.length) rec.blocks[b.id] = rows;
+    }
+  });
+  return rec;
+}
+
+function cloneRecord(rec) {
+  const blocks = {};
+  Object.keys(rec.blocks).forEach((k) => { blocks[k] = rec.blocks[k].slice(); });
+  return { schema: rec.schema, fields: { ...rec.fields }, blocks };
+}
+
+function setLineField(rec, id, value) {
+  const r = cloneRecord(rec);
+  r.fields[id] = value;
+  return r;
+}
+
+function setBlockRow(rec, blockId, i, value) {
+  const r = cloneRecord(rec);
+  r.blocks[blockId][i] = value;
+  return r;
+}
+
+function insertBlockRow(rec, blockId, afterIndex) {
+  const r = cloneRecord(rec);
+  r.blocks[blockId].splice(afterIndex + 1, 0, '');
+  return r;
+}
+
+function removeBlockRow(rec, blockId, i) {
+  const r = cloneRecord(rec);
+  if (r.blocks[blockId].length > 1) r.blocks[blockId].splice(i, 1);
+  return r;
+}
+
+// 入力補助ボタン: 欄の中身を置き換える（2026-12-11 決定）
+function applyHelperValue(current, text) {
+  return text;
+}
+
+function toSingleLine(s) {
+  return String(s).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+}
+
+function stripLeadingBullet(s) {
+  return s.replace(/^[\s・]+/, '');
+}
+
+function blockLines(rows) {
+  return rows.map((r) => stripLeadingBullet(toSingleLine(r))).filter(Boolean);
+}
+
+function buildOutputText(rec) {
+  const out = LINE_FIELDS.map((f) => f.label + '：' + toSingleLine(rec.fields[f.id]));
+  out.push('');
+  BLOCKS.forEach((b) => {
+    out.push('【' + b.title + '】');
+    const lines = blockLines(rec.blocks[b.id]);
+    if (lines.length) lines.forEach((l) => out.push('・' + l));
+    else out.push('・');
+  });
+  return out.join('\n');
+}
+
+function listMissingLabels(rec) {
+  const missing = [];
+  LINE_FIELDS.forEach((f) => { if (!toSingleLine(rec.fields[f.id])) missing.push(f.label); });
+  BLOCKS.forEach((b) => { if (!blockLines(rec.blocks[b.id]).length) missing.push(b.short); });
+  return missing;
+}
+
+function formatMissingSummary(labels) {
+  if (!labels.length) return '未入力なし';
+  return '未入力: ' + labels.join('、') + '（' + labels.length + ' 項目）';
+}
+
+// ---- 入出力（端末への保存とクリップボード） ----
+function loadRecord(storage) {
+  try {
+    const s = storage.getItem(STORAGE_KEY);
+    return s ? JSON.parse(s) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveRecord(storage, rec) {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(rec));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function removeRecord(storage) {
+  try {
+    storage.removeItem(STORAGE_KEY);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function copyText(text, fallbackEl) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* 下の方法で写す */ }
+  let ok = false;
+  try {
+    fallbackEl.value = text;
+    fallbackEl.focus();
+    fallbackEl.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy');
+  } catch (e) {
+    ok = false;
+  }
+  fallbackEl.blur();
+  fallbackEl.value = '';
+  return ok;
+}
+
+// ---- 画面（DOM） ----
+const $ = (id) => document.getElementById(id);
+
+function el(tag, className) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  return e;
+}
+
+function makeTextarea(value) {
+  const ta = el('textarea');
+  ta.rows = 1;
+  ta.value = value;
+  ta.autocomplete = 'off';
+  ta.spellcheck = false;
+  return ta;
+}
+
+function renderForm(rec) {
+  const form = $('form');
+  form.textContent = '';
+  const lines = el('div', 'lines');
+  LINE_FIELDS.forEach((f) => {
+    const wrap = el('div', 'field');
+    const label = el('label');
+    label.htmlFor = 'f-' + f.id;
+    label.textContent = f.label;
+    const ta = makeTextarea(rec.fields[f.id]);
+    ta.id = 'f-' + f.id;
+    ta.dataset.field = f.id;
+    ta.enterKeyHint = 'next';
+    wrap.append(label, ta);
+    if (f.helpers) {
+      const chips = el('div', 'chips');
+      f.helpers.forEach((h) => {
+        const b = el('button', 'chip');
+        b.type = 'button';
+        b.textContent = h;
+        b.dataset.helper = f.id;
+        b.dataset.value = h;
+        chips.append(b);
+      });
+      wrap.append(chips);
+    }
+    lines.append(wrap);
+  });
+  form.append(lines);
+
+  BLOCKS.forEach((b) => {
+    const sec = el('section', 'block');
+    const h = el('h2');
+    h.textContent = '【' + b.title + '】';
+    const list = el('div', 'rows');
+    const rows = rec.blocks[b.id];
+    rows.forEach((v, i) => {
+      const row = el('div', 'row');
+      const dot = el('span', 'dot');
+      dot.textContent = '・';
+      dot.setAttribute('aria-hidden', 'true');
+      const ta = makeTextarea(v);
+      ta.dataset.block = b.id;
+      ta.dataset.index = String(i);
+      ta.enterKeyHint = 'enter';
+      ta.setAttribute('aria-label', b.short + ' ' + (i + 1) + '行目');
+      row.append(dot, ta);
+      if (rows.length > 1) {
+        const del = el('button', 'btn danger del');
+        del.type = 'button';
+        del.textContent = '消す';
+        del.dataset.del = b.id;
+        del.dataset.index = String(i);
+        del.setAttribute('aria-label', b.short + ' ' + (i + 1) + '行目を消す');
+        row.append(del);
+      }
+      list.append(row);
+    });
+    const add = el('button', 'btn add');
+    add.type = 'button';
+    add.textContent = '＋ 行を足す';
+    add.dataset.add = b.id;
+    sec.append(h, list, add);
+    form.append(sec);
+  });
+  form.querySelectorAll('textarea').forEach(autoGrow);
+}
+
+function autoGrow(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = ta.scrollHeight + 2 + 'px';
+}
+
+function focusRow(blockId, i) {
+  const ta = $('form').querySelector('textarea[data-block="' + blockId + '"][data-index="' + i + '"]');
+  if (ta) ta.focus();
+}
+
+// キーボードに隠れていたら見える位置まで動かす
+function ensureVisible(ta) {
+  const vv = window.visualViewport;
+  const bottom = vv ? vv.height : window.innerHeight;
+  const r = ta.getBoundingClientRect();
+  if (r.bottom > bottom - 16 || r.top < 0) ta.scrollIntoView({ block: 'center' });
+}
+
+function renderOutputStatus(text, summary) {
+  $('preview').textContent = text;
+  $('sidepreview').textContent = text;
+  $('missing').textContent = summary;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2400);
+}
+
+function showSaveError(failed) {
+  $('saveerr').hidden = !failed;
+}
+
+function armTwoTap(btn, idleLabel, armedLabel, ms, onConfirm) {
+  let timer = null;
+  const reset = () => { btn.dataset.armed = ''; btn.textContent = idleLabel; };
+  btn.addEventListener('click', () => {
+    if (btn.dataset.armed === '1') {
+      clearTimeout(timer);
+      reset();
+      onConfirm();
+      return;
+    }
+    btn.dataset.armed = '1';
+    btn.textContent = armedLabel;
+    timer = setTimeout(reset, ms);
+  });
+}
+
+// ---- 司令塔 ----
+let state = null;
+let storage = null;
+
+// 状態を変える唯一の入口
+function commit(nextRec, opts) {
+  state = nextRec;
+  if (opts && opts.rerender) renderForm(state);
+  showSaveError(!saveRecord(storage, state));
+  renderOutputStatus(buildOutputText(state), formatMissingSummary(listMissingLabels(state)));
+}
+
+function onFormInput(e) {
+  const t = e.target;
+  if (t.dataset.field) {
+    commit(setLineField(state, t.dataset.field, t.value));
+    autoGrow(t);
+  } else if (t.dataset.block) {
+    commit(setBlockRow(state, t.dataset.block, Number(t.dataset.index), t.value));
+    autoGrow(t);
+  }
+}
+
+function onFormKeydown(e) {
+  // 日本語の変換を確定する Enter は無視する
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.shiftKey) return;
+  const t = e.target;
+  if (t.dataset.field) {
+    e.preventDefault();
+    const all = Array.from($('form').querySelectorAll('textarea'));
+    const next = all[all.indexOf(t) + 1];
+    if (next) next.focus();
+  } else if (t.dataset.block) {
+    e.preventDefault();
+    const i = Number(t.dataset.index);
+    commit(insertBlockRow(state, t.dataset.block, i), { rerender: true });
+    focusRow(t.dataset.block, i + 1);
+  }
+}
+
+function onFormClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.helper) {
+    const ta = $('f-' + b.dataset.helper);
+    ta.value = applyHelperValue(ta.value, b.dataset.value);
+    commit(setLineField(state, b.dataset.helper, ta.value));
+    autoGrow(ta);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  } else if (b.dataset.add) {
+    const n = state.blocks[b.dataset.add].length;
+    commit(insertBlockRow(state, b.dataset.add, n - 1), { rerender: true });
+    focusRow(b.dataset.add, n);
+  } else if (b.dataset.del) {
+    commit(removeBlockRow(state, b.dataset.del, Number(b.dataset.index)), { rerender: true });
+  }
+}
+
+async function handleCopy() {
+  const ok = await copyText(buildOutputText(state), $('copybuf'));
+  showToast(ok ? 'コピーしました' : 'コピーできませんでした。「コピーされる文章を見る」から長押しでコピーしてください');
+}
+
+function handleClearConfirmed() {
+  removeRecord(storage);
+  commit(createEmptyRecord(), { rerender: true });
+  window.scrollTo(0, 0);
+  showToast('すべて空にしました');
+}
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+function main() {
+  try { storage = window.localStorage; } catch (e) { storage = null; }
+  $('ver').textContent = '版 ' + VERSION;
+  const form = $('form');
+  form.addEventListener('input', onFormInput);
+  form.addEventListener('keydown', onFormKeydown);
+  form.addEventListener('click', onFormClick);
+  form.addEventListener('focusin', (e) => {
+    if (e.target.tagName === 'TEXTAREA') setTimeout(() => ensureVisible(e.target), 350);
+  });
+  $('copy').addEventListener('click', handleCopy);
+  armTwoTap($('clear'), '全部クリア', 'もう一度押すと消えます', 3000, handleClearConfirmed);
+  commit(normalizeRecord(loadRecord(storage)), { rerender: true });
+  registerServiceWorker();
+}
+
+main();
+</script>
+</body>
+</html>
