@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aA8QHLV7eFV81yjwN/YRi07hK54d/a0aG/l2fSW/7Kc='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GKlCFWdCUF3gz1lAD2o8rnOwIBJh9BMgQ4aM1/YMPAU='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
@@ -101,6 +101,40 @@
   .bar .btn { min-height: 46px; }
   .bar .btn.primary { flex: 1 1 160px; font-size: 1rem; }
   [hidden] { display: none !important; }
+  .headrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+  .headrow .ver { margin: 0; }
+  .btn.small { min-height: 36px; padding: 4px 12px; font-size: .85rem; }
+  #tplwarn { margin-top: 8px; }
+  .done { flex: 1 1 100%; }
+  .mode-settings .preview { display: none; }
+  @media (max-width: 899px) {
+    .mode-settings .bar .status, .mode-settings .bar .btns { display: none; }
+  }
+  input[type="text"] {
+    font: inherit; font-size: 16px; color: var(--fg); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0;
+  }
+  input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn[disabled] { opacity: .35; cursor: default; }
+  #settings { display: flex; flex-direction: column; gap: 18px; }
+  #settings[hidden] { display: none; }
+  .set-title { font-size: 1.1rem; margin: 0; }
+  .note { margin: -12px 0 0; font-size: .8rem; color: var(--muted); }
+  .set-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 2px solid var(--fg); }
+  .set-sec h3 { font-size: .95rem; margin: 0; }
+  .set-item { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  .set-row { display: flex; gap: 6px; align-items: center; }
+  .set-row input { flex: 1; }
+  .btn.icon { min-width: 40px; padding: 6px 0; font-size: 1rem; }
+  .icon-del { flex: none; padding: 6px 10px; font-size: .8rem; }
+  .helpers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .hlabel { flex: 1 1 100%; font-size: .75rem; color: var(--muted); }
+  .hval { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding-left: 2px; background: var(--bg); }
+  .hval input { width: 6.5em; border: 0; background: transparent; padding: 6px 8px; }
+  .hdel { font: inherit; background: transparent; border: 0; color: var(--warn); min-width: 36px; min-height: 36px; cursor: pointer; }
+  .btn.hadd { min-height: 36px; padding: 4px 12px; font-size: .85rem; }
+  .reset { align-self: flex-start; }
+
 
   /* PC: 左で入力、右に文章とボタンを常に表示 */
   @media (min-width: 900px) {
@@ -113,7 +147,7 @@
       border: 1px solid var(--line); border-radius: 10px; padding: 14px;
     }
     .bar-in { height: 100%; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-    .status, .saveerr, .btns { flex: none; }
+    .status, .saveerr, .btns, .bar .btn.done { flex: none; }
     .sidepreview {
       display: block; flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0;
       padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
@@ -133,10 +167,15 @@
 <div class="wrap">
   <header>
     <h1>訪問情報</h1>
-    <p class="ver" id="ver"></p>
+    <div class="headrow">
+      <p class="ver" id="ver"></p>
+      <button type="button" id="openSettings" class="btn small">項目の設定</button>
+    </div>
+    <p id="tplwarn" class="saveerr" hidden>項目の設定を読み込めなかったので初期設定で表示しています</p>
     <p class="privacy">入力内容はこの端末の中にだけ保存されます。使い終わったら全部クリア</p>
   </header>
   <div id="form"></div>
+  <div id="settings" hidden></div>
   <details class="preview">
     <summary>コピーされる文章を見る</summary>
     <pre id="preview"></pre>
@@ -150,6 +189,7 @@
       <button type="button" id="clear" class="btn danger">全部クリア</button>
       <button type="button" id="copy" class="btn primary">まとめてコピー</button>
     </div>
+    <button type="button" id="done" class="btn primary done" hidden>完了</button>
     <pre id="sidepreview" class="sidepreview" aria-label="コピーされる文章"></pre>
   </div>
 </div>
@@ -158,9 +198,12 @@
 <script>
 'use strict';
 // ---- 定数 ----
-const VERSION = '2026-12-11d'; // sw.js の VERSION と必ず一緒に上げる
+const VERSION = '2026-12-11e'; // sw.js の VERSION と必ず一緒に上げる
 const STORAGE_KEY = 'houmon-info:record';
+const TEMPLATE_KEY = 'houmon-info:template';
 const SCHEMA_VERSION = 1;
+const TEMPLATE_SCHEMA = 1;
+// 初期設定（項目の設定を変えていない人はこれで動く）
 const LINE_FIELDS = [
   { id: 'address', label: '住所' },
   { id: 'contact', label: '連絡先' },
@@ -170,30 +213,134 @@ const LINE_FIELDS = [
   { id: 'stay', label: '滞在時間', helpers: ['短時間', '30分'] },
 ];
 const BLOCKS = [
-  { id: 'patient', title: '患者状態', short: '患者状態', rows: 1 },
-  { id: 'todo', title: 'やること', short: 'やること', rows: 3 },
-  { id: 'medicine', title: '薬届/薬セットの有無/方法', short: '薬', rows: 1 },
-  { id: 'caution', title: '注意事項', short: '注意事項', rows: 1 },
-  { id: 'prep', title: '事前準備の有無/訪問前に草加事務所に行く必要があるか等', short: '事前準備', rows: 1 },
+  { id: 'patient', title: '患者状態' },
+  { id: 'todo', title: 'やること' },
+  { id: 'medicine', title: '薬届/薬セットの有無/方法' },
+  { id: 'caution', title: '注意事項' },
+  { id: 'prep', title: '事前準備の有無/訪問前に草加事務所に行く必要があるか等' },
 ];
+const INITIAL_ROWS = { todo: 3 };
+// 長い初期見出しは、名前が初期のままの間だけ短い名前で未入力の一覧に出す
+const DEFAULT_SHORT = {
+  medicine: ['薬届/薬セットの有無/方法', '薬'],
+  prep: ['事前準備の有無/訪問前に草加事務所に行く必要があるか等', '事前準備'],
+};
+const NEW_ITEM_NAME = '新しい項目';
 
-// ---- 純粋関数（DOM に触らない） ----
-function createEmptyRecord() {
+// ---- 純粋関数: 項目の設定 ----
+function createDefaultTemplate() {
+  return {
+    schema: TEMPLATE_SCHEMA,
+    lines: LINE_FIELDS.map((f) => ({ id: f.id, label: f.label, helpers: (f.helpers || []).slice() })),
+    blocks: BLOCKS.map((b) => ({ id: b.id, title: b.title })),
+  };
+}
+
+function normalizeTemplate(raw) {
+  if (raw === null || raw === undefined) return { tpl: createDefaultTemplate(), broken: false };
+  const isStr = (x) => typeof x === 'string';
+  const ok = raw && typeof raw === 'object' && raw.schema === TEMPLATE_SCHEMA &&
+    Array.isArray(raw.lines) && raw.lines.length > 0 && Array.isArray(raw.blocks) && raw.blocks.length > 0 &&
+    raw.lines.every((l) => l && isStr(l.id) && l.id && isStr(l.label) && Array.isArray(l.helpers) && l.helpers.every(isStr)) &&
+    raw.blocks.every((b) => b && isStr(b.id) && b.id && isStr(b.title));
+  if (!ok) return { tpl: createDefaultTemplate(), broken: true };
+  const ids = raw.lines.map((l) => l.id).concat(raw.blocks.map((b) => b.id));
+  if (new Set(ids).size !== ids.length) return { tpl: createDefaultTemplate(), broken: true };
+  return {
+    tpl: {
+      schema: TEMPLATE_SCHEMA,
+      lines: raw.lines.map((l) => ({ id: l.id, label: l.label, helpers: l.helpers.filter(Boolean) })),
+      blocks: raw.blocks.map((b) => ({ id: b.id, title: b.title })),
+    },
+    broken: false,
+  };
+}
+
+function cloneTemplate(t) {
+  return {
+    schema: t.schema,
+    lines: t.lines.map((l) => ({ id: l.id, label: l.label, helpers: l.helpers.slice() })),
+    blocks: t.blocks.map((b) => ({ id: b.id, title: b.title })),
+  };
+}
+
+function itemName(kind, item) {
+  return kind === 'lines' ? item.label : item.title;
+}
+
+function renameItem(t, kind, id, name) {
+  const r = cloneTemplate(t);
+  const it = r[kind].find((x) => x.id === id);
+  if (it) { if (kind === 'lines') it.label = name; else it.title = name; }
+  return r;
+}
+
+function addItem(t, kind, newId) {
+  const r = cloneTemplate(t);
+  r[kind].push(kind === 'lines' ? { id: newId, label: NEW_ITEM_NAME, helpers: [] } : { id: newId, title: NEW_ITEM_NAME });
+  return r;
+}
+
+function removeItem(t, kind, id) {
+  const r = cloneTemplate(t);
+  if (r[kind].length > 1) r[kind] = r[kind].filter((x) => x.id !== id);
+  return r;
+}
+
+function moveItem(t, kind, id, delta) {
+  const r = cloneTemplate(t);
+  const a = r[kind];
+  const i = a.findIndex((x) => x.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= a.length) return r;
+  [a[i], a[j]] = [a[j], a[i]];
+  return r;
+}
+
+function setHelper(t, id, i, value) {
+  const r = cloneTemplate(t);
+  const it = r.lines.find((x) => x.id === id);
+  if (it && i < it.helpers.length) it.helpers[i] = value;
+  return r;
+}
+
+function addHelper(t, id) {
+  const r = cloneTemplate(t);
+  const it = r.lines.find((x) => x.id === id);
+  if (it) it.helpers.push('');
+  return r;
+}
+
+function removeHelper(t, id, i) {
+  const r = cloneTemplate(t);
+  const it = r.lines.find((x) => x.id === id);
+  if (it) it.helpers.splice(i, 1);
+  return r;
+}
+
+function shortLabel(block) {
+  const d = DEFAULT_SHORT[block.id];
+  return d && block.title === d[0] ? d[1] : block.title;
+}
+
+// ---- 純粋関数: 入力 ----
+function createEmptyRecord(tpl) {
   const fields = {};
-  LINE_FIELDS.forEach((f) => { fields[f.id] = ''; });
+  tpl.lines.forEach((l) => { fields[l.id] = ''; });
   const blocks = {};
-  BLOCKS.forEach((b) => { blocks[b.id] = Array(b.rows).fill(''); });
+  tpl.blocks.forEach((b) => { blocks[b.id] = Array(INITIAL_ROWS[b.id] || 1).fill(''); });
   return { schema: SCHEMA_VERSION, fields, blocks };
 }
 
-function normalizeRecord(raw) {
-  const rec = createEmptyRecord();
+// 入力を項目の設定に合わせる。設定に無い項目の入力は捨て、新しい項目は空で足す
+function normalizeRecord(raw, tpl) {
+  const rec = createEmptyRecord(tpl);
   if (!raw || typeof raw !== 'object' || raw.schema !== SCHEMA_VERSION) return rec;
-  LINE_FIELDS.forEach((f) => {
-    const v = raw.fields && raw.fields[f.id];
-    if (typeof v === 'string') rec.fields[f.id] = v;
+  tpl.lines.forEach((l) => {
+    const v = raw.fields && raw.fields[l.id];
+    if (typeof v === 'string') rec.fields[l.id] = v;
   });
-  BLOCKS.forEach((b) => {
+  tpl.blocks.forEach((b) => {
     const v = raw.blocks && raw.blocks[b.id];
     if (Array.isArray(v)) {
       const rows = v.filter((x) => typeof x === 'string');
@@ -201,6 +348,10 @@ function normalizeRecord(raw) {
     }
   });
   return rec;
+}
+
+function syncRecord(rec, tpl) {
+  return normalizeRecord(rec, tpl);
 }
 
 function cloneRecord(rec) {
@@ -233,6 +384,11 @@ function removeBlockRow(rec, blockId, i) {
   return r;
 }
 
+function hasItemInput(rec, kind, id) {
+  if (kind === 'lines') return Boolean((rec.fields[id] || '').trim());
+  return (rec.blocks[id] || []).some((r) => r.trim());
+}
+
 // 入力補助ボタン: 欄の中身を置き換える（2026-12-11 決定）
 function applyHelperValue(current, text) {
   return text;
@@ -250,22 +406,22 @@ function blockLines(rows) {
   return rows.map((r) => stripLeadingBullet(toSingleLine(r))).filter(Boolean);
 }
 
-function buildOutputText(rec) {
-  const out = LINE_FIELDS.map((f) => f.label + '：' + toSingleLine(rec.fields[f.id]));
+function buildOutputText(rec, tpl) {
+  const out = tpl.lines.map((l) => l.label + '：' + toSingleLine(rec.fields[l.id] || ''));
   out.push('');
-  BLOCKS.forEach((b) => {
+  tpl.blocks.forEach((b) => {
     out.push('【' + b.title + '】');
-    const lines = blockLines(rec.blocks[b.id]);
+    const lines = blockLines(rec.blocks[b.id] || []);
     if (lines.length) lines.forEach((l) => out.push('・' + l));
     else out.push('・');
   });
   return out.join('\n');
 }
 
-function listMissingLabels(rec) {
+function listMissingLabels(rec, tpl) {
   const missing = [];
-  LINE_FIELDS.forEach((f) => { if (!toSingleLine(rec.fields[f.id])) missing.push(f.label); });
-  BLOCKS.forEach((b) => { if (!blockLines(rec.blocks[b.id]).length) missing.push(b.short); });
+  tpl.lines.forEach((l) => { if (!toSingleLine(rec.fields[l.id] || '')) missing.push(l.label); });
+  tpl.blocks.forEach((b) => { if (!blockLines(rec.blocks[b.id] || []).length) missing.push(shortLabel(b)); });
   return missing;
 }
 
@@ -275,32 +431,39 @@ function formatMissingSummary(labels) {
 }
 
 // ---- 入出力（端末への保存とクリップボード） ----
-function loadRecord(storage) {
+function loadJson(storage, key) {
   try {
-    const s = storage.getItem(STORAGE_KEY);
+    const s = storage.getItem(key);
     return s ? JSON.parse(s) : null;
   } catch (e) {
-    return null;
+    return undefined; // 読めない・壊れている
   }
 }
 
-function saveRecord(storage, rec) {
+function saveJson(storage, key, value) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(rec));
+    storage.setItem(key, JSON.stringify(value));
     return true;
   } catch (e) {
     return false;
   }
 }
 
-function removeRecord(storage) {
+function removeKey(storage, key) {
   try {
-    storage.removeItem(STORAGE_KEY);
+    storage.removeItem(key);
     return true;
   } catch (e) {
     return false;
   }
 }
+
+const loadRecord = (storage) => loadJson(storage, STORAGE_KEY);
+const saveRecord = (storage, rec) => saveJson(storage, STORAGE_KEY, rec);
+const removeRecord = (storage) => removeKey(storage, STORAGE_KEY);
+const loadTemplate = (storage) => loadJson(storage, TEMPLATE_KEY);
+const saveTemplate = (storage, tpl) => saveJson(storage, TEMPLATE_KEY, tpl);
+const removeTemplate = (storage) => removeKey(storage, TEMPLATE_KEY);
 
 async function copyText(text, fallbackEl) {
   try {
@@ -326,10 +489,18 @@ async function copyText(text, fallbackEl) {
 // ---- 画面（DOM） ----
 const $ = (id) => document.getElementById(id);
 
-function el(tag, className) {
+function el(tag, className, text) {
   const e = document.createElement(tag);
   if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
   return e;
+}
+
+function button(className, text, data) {
+  const b = el('button', className, text);
+  b.type = 'button';
+  Object.keys(data || {}).forEach((k) => { b.dataset[k] = data[k]; });
+  return b;
 }
 
 function makeTextarea(value) {
@@ -341,72 +512,126 @@ function makeTextarea(value) {
   return ta;
 }
 
-function renderForm(rec) {
+function makeInput(value) {
+  const inp = el('input');
+  inp.type = 'text';
+  inp.value = value;
+  inp.autocomplete = 'off';
+  inp.spellcheck = false;
+  inp.enterKeyHint = 'done';
+  return inp;
+}
+
+function renderForm(rec, tpl) {
   const form = $('form');
   form.textContent = '';
   const lines = el('div', 'lines');
-  LINE_FIELDS.forEach((f) => {
+  tpl.lines.forEach((f) => {
     const wrap = el('div', 'field');
-    const label = el('label');
+    const label = el('label', '', f.label);
     label.htmlFor = 'f-' + f.id;
-    label.textContent = f.label;
-    const ta = makeTextarea(rec.fields[f.id]);
+    const ta = makeTextarea(rec.fields[f.id] || '');
     ta.id = 'f-' + f.id;
     ta.dataset.field = f.id;
     ta.enterKeyHint = 'next';
     wrap.append(label, ta);
-    if (f.helpers) {
+    const helpers = f.helpers.filter(Boolean);
+    if (helpers.length) {
       const chips = el('div', 'chips');
-      f.helpers.forEach((h) => {
-        const b = el('button', 'chip');
-        b.type = 'button';
-        b.textContent = h;
-        b.dataset.helper = f.id;
-        b.dataset.value = h;
-        chips.append(b);
-      });
+      helpers.forEach((h) => chips.append(button('chip', h, { helper: f.id, value: h })));
       wrap.append(chips);
     }
     lines.append(wrap);
   });
   form.append(lines);
 
-  BLOCKS.forEach((b) => {
+  tpl.blocks.forEach((b) => {
     const sec = el('section', 'block');
-    const h = el('h2');
-    h.textContent = '【' + b.title + '】';
     const list = el('div', 'rows');
-    const rows = rec.blocks[b.id];
+    const rows = rec.blocks[b.id] || [''];
     rows.forEach((v, i) => {
       const row = el('div', 'row');
-      const dot = el('span', 'dot');
-      dot.textContent = '・';
+      const dot = el('span', 'dot', '・');
       dot.setAttribute('aria-hidden', 'true');
       const ta = makeTextarea(v);
       ta.dataset.block = b.id;
       ta.dataset.index = String(i);
       ta.enterKeyHint = 'enter';
-      ta.setAttribute('aria-label', b.short + ' ' + (i + 1) + '行目');
+      ta.setAttribute('aria-label', shortLabel(b) + ' ' + (i + 1) + '行目');
       row.append(dot, ta);
       if (rows.length > 1) {
-        const del = el('button', 'btn danger del');
-        del.type = 'button';
-        del.textContent = '消す';
-        del.dataset.del = b.id;
-        del.dataset.index = String(i);
-        del.setAttribute('aria-label', b.short + ' ' + (i + 1) + '行目を消す');
+        const del = button('btn danger del', '消す', { del: b.id, index: String(i) });
+        del.setAttribute('aria-label', shortLabel(b) + ' ' + (i + 1) + '行目を消す');
         row.append(del);
       }
       list.append(row);
     });
-    const add = el('button', 'btn add');
-    add.type = 'button';
-    add.textContent = '＋ 行を足す';
-    add.dataset.add = b.id;
-    sec.append(h, list, add);
+    sec.append(el('h2', '', '【' + b.title + '】'), list, button('btn add', '＋ 行を足す', { add: b.id }));
     form.append(sec);
   });
   form.querySelectorAll('textarea').forEach(autoGrow);
+}
+
+function renderSettings(tpl) {
+  const root = $('settings');
+  root.textContent = '';
+  root.append(el('h2', 'set-title', '項目の設定'), el('p', 'note', '変更はすぐこの端末に保存されます。'));
+  [['lines', '1 行の項目（空行の上）', '＋ 1 行の項目を足す'], ['blocks', '【】の項目（空行の下）', '＋【】の項目を足す']].forEach(([kind, head, addText]) => {
+    const sec = el('section', 'set-sec');
+    sec.append(el('h3', '', head));
+    const items = tpl[kind];
+    items.forEach((it, idx) => {
+      const box = el('div', 'set-item');
+      const row = el('div', 'set-row');
+      const name = makeInput(itemName(kind, it));
+      name.dataset.kind = kind;
+      name.dataset.name = it.id;
+      name.setAttribute('aria-label', '項目名');
+      const up = button('btn icon', '↑', { kind, move: it.id, delta: '-1' });
+      up.setAttribute('aria-label', '上へ');
+      up.disabled = idx === 0;
+      const down = button('btn icon', '↓', { kind, move: it.id, delta: '1' });
+      down.setAttribute('aria-label', '下へ');
+      down.disabled = idx === items.length - 1;
+      const del = button('btn danger icon-del', '削除', { kind, remove: it.id });
+      del.disabled = items.length === 1;
+      row.append(name, up, down, del);
+      box.append(row);
+      if (kind === 'lines') {
+        const hs = el('div', 'helpers');
+        hs.append(el('span', 'hlabel', '入力補助ボタン'));
+        it.helpers.forEach((h, i) => {
+          const chip = el('span', 'hval');
+          const inp = makeInput(h);
+          inp.dataset.hfor = it.id;
+          inp.dataset.hi = String(i);
+          inp.setAttribute('aria-label', 'ボタンの値');
+          const x = button('hdel', '×', { hdelfor: it.id, hi: String(i) });
+          x.setAttribute('aria-label', 'このボタンを消す');
+          chip.append(inp, x);
+          hs.append(chip);
+        });
+        hs.append(button('btn hadd', '＋ボタン', { haddfor: it.id }));
+        box.append(hs);
+      }
+      sec.append(box);
+    });
+    sec.append(button('btn add', addText, { additem: kind }));
+    root.append(sec);
+  });
+  root.append(button('btn danger reset', '初期設定に戻す', { reset: '1' }));
+}
+
+function showView(view) {
+  const settings = view === 'settings';
+  document.body.classList.toggle('mode-settings', settings);
+  $('form').hidden = settings;
+  $('settings').hidden = !settings;
+  $('openSettings').hidden = settings;
+  $('done').hidden = !settings;
+  if (settings) renderSettings(tpl);
+  else renderForm(state, tpl);
+  window.scrollTo(0, 0);
 }
 
 function autoGrow(ta) {
@@ -420,11 +645,11 @@ function focusRow(blockId, i) {
 }
 
 // キーボードに隠れていたら見える位置まで動かす
-function ensureVisible(ta) {
+function ensureVisible(node) {
   const vv = window.visualViewport;
   const bottom = vv ? vv.height : window.innerHeight;
-  const r = ta.getBoundingClientRect();
-  if (r.bottom > bottom - 16 || r.top < 0) ta.scrollIntoView({ block: 'center' });
+  const r = node.getBoundingClientRect();
+  if (r.bottom > bottom - 16 || r.top < 0) node.scrollIntoView({ block: 'center' });
 }
 
 function renderOutputStatus(text, summary) {
@@ -446,32 +671,46 @@ function showSaveError(failed) {
   $('saveerr').hidden = !failed;
 }
 
-function armTwoTap(btn, idleLabel, armedLabel, ms, onConfirm) {
-  let timer = null;
-  const reset = () => { btn.dataset.armed = ''; btn.textContent = idleLabel; };
-  btn.addEventListener('click', () => {
-    if (btn.dataset.armed === '1') {
-      clearTimeout(timer);
-      reset();
-      onConfirm();
-      return;
-    }
-    btn.dataset.armed = '1';
-    btn.textContent = armedLabel;
-    timer = setTimeout(reset, ms);
-  });
+// 2 回押し: 1 回目は文言を変えて true を返さない。ms 以内の 2 回目で true
+function confirmTwoTap(btn, armedLabel, ms) {
+  if (btn.dataset.armed === '1') {
+    clearTimeout(btn._twoTapTimer);
+    btn.dataset.armed = '';
+    btn.textContent = btn.dataset.idle;
+    return true;
+  }
+  btn.dataset.idle = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.textContent = armedLabel;
+  btn._twoTapTimer = setTimeout(() => {
+    btn.dataset.armed = '';
+    btn.textContent = btn.dataset.idle;
+  }, ms);
+  return false;
 }
 
 // ---- 司令塔 ----
 let state = null;
+let tpl = null;
 let storage = null;
+let recordSaved = true;
+let templateSaved = true;
 
-// 状態を変える唯一の入口
+// 入力を変える唯一の入口
 function commit(nextRec, opts) {
   state = nextRec;
-  if (opts && opts.rerender) renderForm(state);
-  showSaveError(!saveRecord(storage, state));
-  renderOutputStatus(buildOutputText(state), formatMissingSummary(listMissingLabels(state)));
+  if (opts && opts.rerender) renderForm(state, tpl);
+  recordSaved = saveRecord(storage, state);
+  showSaveError(!recordSaved || !templateSaved);
+  renderOutputStatus(buildOutputText(state, tpl), formatMissingSummary(listMissingLabels(state, tpl)));
+}
+
+// 項目の設定を変える唯一の入口
+function commitTemplate(nextTpl, opts) {
+  tpl = nextTpl;
+  templateSaved = saveTemplate(storage, tpl);
+  commit(syncRecord(state, tpl));
+  if (opts && opts.rerenderSettings) renderSettings(tpl);
 }
 
 function onFormInput(e) {
@@ -521,14 +760,83 @@ function onFormClick(e) {
   }
 }
 
+function onSettingsInput(e) {
+  const t = e.target;
+  const v = toSingleLine(t.value);
+  if (t.dataset.name) {
+    if (v) commitTemplate(renameItem(tpl, t.dataset.kind, t.dataset.name, v));
+  } else if (t.dataset.hfor) {
+    commitTemplate(setHelper(tpl, t.dataset.hfor, Number(t.dataset.hi), v));
+  }
+}
+
+function onSettingsFocusOut(e) {
+  const t = e.target;
+  if (t.dataset.name) {
+    // 名前を空にして離れたら、直前の名前に戻す
+    if (!toSingleLine(t.value)) {
+      const it = tpl[t.dataset.kind].find((x) => x.id === t.dataset.name);
+      if (it) t.value = itemName(t.dataset.kind, it);
+    }
+  } else if (t.dataset.hfor) {
+    // ボタンの値を空にして離れたら、そのボタンを消す
+    if (!toSingleLine(t.value)) commitTemplate(removeHelper(tpl, t.dataset.hfor, Number(t.dataset.hi)), { rerenderSettings: true });
+  }
+}
+
+function onSettingsKeydown(e) {
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'INPUT') {
+    e.preventDefault();
+    e.target.blur();
+  }
+}
+
+function focusSettingsInput(selector) {
+  const inp = $('settings').querySelector(selector);
+  if (inp) { inp.focus(); inp.select(); }
+}
+
+function onSettingsClick(e) {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.move) {
+    commitTemplate(moveItem(tpl, d.kind, d.move, Number(d.delta)), { rerenderSettings: true });
+  } else if (d.remove) {
+    const label = hasItemInput(state, d.kind, d.remove) ? '入力も消えます。もう一度押すと削除' : 'もう一度押すと削除';
+    if (confirmTwoTap(b, label, 4000)) commitTemplate(removeItem(tpl, d.kind, d.remove), { rerenderSettings: true });
+  } else if (d.additem) {
+    const id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    commitTemplate(addItem(tpl, d.additem, id), { rerenderSettings: true });
+    focusSettingsInput('input[data-name="' + id + '"]');
+  } else if (d.haddfor) {
+    const n = tpl.lines.find((x) => x.id === d.haddfor).helpers.length;
+    commitTemplate(addHelper(tpl, d.haddfor), { rerenderSettings: true });
+    focusSettingsInput('input[data-hfor="' + d.haddfor + '"][data-hi="' + n + '"]');
+  } else if (d.hdelfor) {
+    commitTemplate(removeHelper(tpl, d.hdelfor, Number(d.hi)), { rerenderSettings: true });
+  } else if (d.reset) {
+    if (confirmTwoTap(b, 'もう一度押すと初期設定に戻します', 4000)) handleResetTemplate();
+  }
+}
+
+function handleResetTemplate() {
+  removeTemplate(storage);
+  tpl = createDefaultTemplate();
+  templateSaved = true;
+  commit(syncRecord(state, tpl));
+  renderSettings(tpl);
+  showToast('初期設定に戻しました');
+}
+
 async function handleCopy() {
-  const ok = await copyText(buildOutputText(state), $('copybuf'));
+  const ok = await copyText(buildOutputText(state, tpl), $('copybuf'));
   showToast(ok ? 'コピーしました' : 'コピーできませんでした。「コピーされる文章を見る」から長押しでコピーしてください');
 }
 
 function handleClearConfirmed() {
   removeRecord(storage);
-  commit(createEmptyRecord(), { rerender: true });
+  commit(createEmptyRecord(tpl), { rerender: !document.body.classList.contains('mode-settings') });
   window.scrollTo(0, 0);
   showToast('すべて空にしました');
 }
@@ -540,16 +848,30 @@ function registerServiceWorker() {
 function main() {
   try { storage = window.localStorage; } catch (e) { storage = null; }
   $('ver').textContent = '版 ' + VERSION;
+  const loaded = normalizeTemplate(loadTemplate(storage));
+  tpl = loaded.tpl;
+  $('tplwarn').hidden = !loaded.broken;
+
   const form = $('form');
   form.addEventListener('input', onFormInput);
   form.addEventListener('keydown', onFormKeydown);
   form.addEventListener('click', onFormClick);
-  form.addEventListener('focusin', (e) => {
-    if (e.target.tagName === 'TEXTAREA') setTimeout(() => ensureVisible(e.target), 350);
+  const settings = $('settings');
+  settings.addEventListener('input', onSettingsInput);
+  settings.addEventListener('focusout', onSettingsFocusOut);
+  settings.addEventListener('keydown', onSettingsKeydown);
+  settings.addEventListener('click', onSettingsClick);
+  document.addEventListener('focusin', (e) => {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') setTimeout(() => ensureVisible(e.target), 350);
   });
   $('copy').addEventListener('click', handleCopy);
-  armTwoTap($('clear'), '全部クリア', 'もう一度押すと消えます', 3000, handleClearConfirmed);
-  commit(normalizeRecord(loadRecord(storage)), { rerender: true });
+  $('clear').addEventListener('click', (e) => {
+    if (confirmTwoTap(e.currentTarget, 'もう一度押すと消えます', 3000)) handleClearConfirmed();
+  });
+  $('openSettings').addEventListener('click', () => showView('settings'));
+  $('done').addEventListener('click', () => showView('input'));
+
+  commit(normalizeRecord(loadRecord(storage), tpl), { rerender: true });
   registerServiceWorker();
 }
 

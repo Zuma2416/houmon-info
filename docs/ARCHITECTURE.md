@@ -68,3 +68,38 @@
 ## 4. 決定（2026-12-11）
 1. 未入力の一覧では、長い見出しを短い名前で出す。「薬届/薬セットの有無/方法」→「薬」、「事前準備の有無/訪問前に草加事務所に行く必要があるか等」→「事前準備」。
 2. 入力補助ボタンは欄の中身を置き換え、入力位置を末尾に置く。
+
+## 5. 項目の設定（SPEC_settings.md）の追加（2026-12-11 合意・実装済み）
+
+### 保存の形
+キー `houmon-info:template`（設定を変えていなければ無い）:
+```
+{ schema: 1,
+  lines:  [ { id, label, helpers:[…] }, … ],   // 1 行の項目（空行の上）
+  blocks: [ { id, title }, … ] }               // 【】の項目（空行の下）
+```
+- 初期設定は今の `LINE_FIELDS` / `BLOCKS` から作る。初期の 11 項目の ID はそのまま。新しい ID は `n` ＋時刻と乱数（36 進）。
+- 入力（`houmon-info:record`）の形は変えない。`fields` / `blocks` を項目の ID で引く。設定に無い ID の入力は捨てる（削除＝入力も消える）。
+- 【】の初期行数は `todo` だけ 3、他は 1（定数 `INITIAL_ROWS`）。
+
+### 関数の追加・変更
+**純粋関数**
+- `createDefaultTemplate()` — 初期設定（S1）
+- `normalizeTemplate(raw)` — 確かめて直す。壊れていれば `{ tpl: 初期設定, broken: true }`（S1）
+- `syncRecord(rec, tpl)` — 入力を設定に合わせる。消えた ID は捨て、新しい ID は空で足す（S1）
+- `createEmptyRecord(tpl)` / `normalizeRecord(raw, tpl)` / `buildOutputText(rec, tpl)` / `listMissingLabels(rec, tpl)` — 設定を引数に取るよう変更（S1）
+- `shortLabel(block)` — 未入力の一覧の名前。`medicine` / `prep` が初期の名前のままなら「薬」「事前準備」（S1）
+- `renameItem` / `addItem` / `removeItem` / `moveItem(tpl, kind, id, ±1)` — 新しい設定を返す。最後の 1 つは消さない（S2・S3）
+- `setHelper` / `addHelper` / `removeHelper` — 入力補助ボタンの値（S2）
+
+**入出力**: `loadTemplate` / `saveTemplate` / `removeTemplate`（S1・S4）
+
+**画面**
+- `renderForm(rec, tpl)` — 設定から作る（S1）
+- `renderSettings(tpl)` — 設定画面を作る（S2）
+- `showView('input' | 'settings')` — 画面とバーを切り替える。PC では右の文章を出したまま（S2）
+
+**司令塔**
+- `commitTemplate(nextTpl, opts)` — 設定を変える唯一の入口。保存し、`syncRecord` した入力で `commit` を呼ぶ（S2）
+- `onSettingsInput` / `onSettingsFocusOut` / `onSettingsClick` — 設定画面の親 1 か所で受ける。名前を空にして離れたら直前の名前に戻す。ボタンの値を空にして離れたらそのボタンを消す（S2・S3）
+- 削除と初期設定に戻すは今の `armTwoTap` を使う。削除の 1 回目の文言は、入力があれば「入力も消えます。もう一度押すと削除」（S3・S4）
