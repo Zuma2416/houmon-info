@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GKlCFWdCUF3gz1lAD2o8rnOwIBJh9BMgQ4aM1/YMPAU='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DEFV3SMvzYyaffn3ZzGe2B0noyofQ0pyjQC6zylhg/U='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
@@ -198,7 +198,7 @@
 <script>
 'use strict';
 // ---- 定数 ----
-const VERSION = '2026-12-11e'; // sw.js の VERSION と必ず一緒に上げる
+const VERSION = '2026-12-12a'; // sw.js の VERSION と必ず一緒に上げる
 const STORAGE_KEY = 'houmon-info:record';
 const TEMPLATE_KEY = 'houmon-info:template';
 const SCHEMA_VERSION = 1;
@@ -240,7 +240,7 @@ function normalizeTemplate(raw) {
   if (raw === null || raw === undefined) return { tpl: createDefaultTemplate(), broken: false };
   const isStr = (x) => typeof x === 'string';
   const ok = raw && typeof raw === 'object' && raw.schema === TEMPLATE_SCHEMA &&
-    Array.isArray(raw.lines) && raw.lines.length > 0 && Array.isArray(raw.blocks) && raw.blocks.length > 0 &&
+    Array.isArray(raw.lines) && raw.lines.length > 0 && Array.isArray(raw.blocks) &&
     raw.lines.every((l) => l && isStr(l.id) && l.id && isStr(l.label) && Array.isArray(l.helpers) && l.helpers.every(isStr)) &&
     raw.blocks.every((b) => b && isStr(b.id) && b.id && isStr(b.title));
   if (!ok) return { tpl: createDefaultTemplate(), broken: true };
@@ -283,7 +283,8 @@ function addItem(t, kind, newId) {
 
 function removeItem(t, kind, id) {
   const r = cloneTemplate(t);
-  if (r[kind].length > 1) r[kind] = r[kind].filter((x) => x.id !== id);
+  // 1 行の項目は最後の 1 つを残す。【】の項目は 0 個にできる（2026-12-12 変更）
+  if (kind === 'blocks' || r[kind].length > 1) r[kind] = r[kind].filter((x) => x.id !== id);
   return r;
 }
 
@@ -408,7 +409,7 @@ function blockLines(rows) {
 
 function buildOutputText(rec, tpl) {
   const out = tpl.lines.map((l) => l.label + '：' + toSingleLine(rec.fields[l.id] || ''));
-  out.push('');
+  if (tpl.blocks.length) out.push('');
   tpl.blocks.forEach((b) => {
     out.push('【' + b.title + '】');
     const lines = blockLines(rec.blocks[b.id] || []);
@@ -594,7 +595,7 @@ function renderSettings(tpl) {
       down.setAttribute('aria-label', '下へ');
       down.disabled = idx === items.length - 1;
       const del = button('btn danger icon-del', '削除', { kind, remove: it.id });
-      del.disabled = items.length === 1;
+      del.disabled = kind === 'lines' && items.length === 1;
       row.append(name, up, down, del);
       box.append(row);
       if (kind === 'lines') {
