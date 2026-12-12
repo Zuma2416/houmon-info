@@ -103,3 +103,6 @@
 - `commitTemplate(nextTpl, opts)` — 設定を変える唯一の入口。保存し、`syncRecord` した入力で `commit` を呼ぶ（S2）
 - `onSettingsInput` / `onSettingsFocusOut` / `onSettingsClick` — 設定画面の親 1 か所で受ける。名前を空にして離れたら直前の名前に戻す。ボタンの値を空にして離れたらそのボタンを消す（S2・S3）
 - 削除と初期設定に戻すは今の `armTwoTap` を使う。削除の 1 回目の文言は、入力があれば「入力も消えます。もう一度押すと削除」（S3・S4）
+
+## 6. v2（2026-12-13）
+項目は 1 種類（`{ id, label, helpers, bullet }`）、設定は `{ schema: 2, title, items }`、入力は `{ schema: 2, items: { id: [行…] } }`。旧 schema 1 の設定は初期設定に置き換え、旧入力は同じ ID を引き継ぐ（`normalizeRecord`）。関数名は 5 章から kind 引数を外したもの＋ `setTitle` / `setBullet` / `splitRow`。出力の決まりは SPEC_settings.md の変更履歴 v2。

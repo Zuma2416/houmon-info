@@ -1,6 +1,6 @@
 // 訪問情報: オフライン起動用。index.html の VERSION と必ず一緒に上げる。
 'use strict';
-const VERSION = '2026-12-13b';
+const VERSION = '2026-12-13c';
 const PREFIX = 'houmon-info-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
