@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-19WGGDo0jfH/SnyaBGpptqRi2xQp0D4P8cTHtnHBWgw='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KJDMhIeEF7Xliws1IuYExoG/YEFn0cKp9507JYjRsVI='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
@@ -198,32 +198,27 @@
 <script>
 'use strict';
 // ---- 定数 ----
-const VERSION = '2026-12-13a'; // sw.js の VERSION と必ず一緒に上げる
+const VERSION = '2026-12-13b'; // sw.js の VERSION と必ず一緒に上げる
 const STORAGE_KEY = 'houmon-info:record';
 const TEMPLATE_KEY = 'houmon-info:template';
 const SCHEMA_VERSION = 1;
 const TEMPLATE_SCHEMA = 1;
 // 初期設定（項目の設定を変えていない人はこれで動く）
 const LINE_FIELDS = [
-  { id: 'address', label: '住所' },
+  { id: 'visitTime', label: '希望訪問時間帯' },
+  { id: 'preContact', label: '予定表/連絡方法', helpers: ['予定表お渡し', '当日連絡', '突撃'] },
   { id: 'contact', label: '連絡先' },
-  { id: 'parking', label: '駐車場所' },
-  { id: 'visitTime', label: '訪問可能時間' },
-  { id: 'preContact', label: '事前連絡の有無', helpers: ['あり', 'なし'] },
   { id: 'stay', label: '滞在時間', helpers: ['短時間', '30分'] },
+  { id: 'parking', label: '駐車場所' },
 ];
 const BLOCKS = [
-  { id: 'patient', title: '患者状態' },
-  { id: 'todo', title: 'やること' },
-  { id: 'medicine', title: '薬届/薬セットの有無/方法' },
-  { id: 'caution', title: '注意事項' },
-  { id: 'prep', title: '事前準備の有無/訪問前に草加事務所に行く必要があるか等' },
+  { id: 'todo', title: 'やること（薬セットの有無も）' },
+  { id: 'caution', title: '特記事項' },
 ];
 const INITIAL_ROWS = { todo: 3 };
 // 長い初期見出しは、名前が初期のままの間だけ短い名前で未入力の一覧に出す
 const DEFAULT_SHORT = {
-  medicine: ['薬届/薬セットの有無/方法', '薬'],
-  prep: ['事前準備の有無/訪問前に草加事務所に行く必要があるか等', '事前準備'],
+  todo: ['やること（薬セットの有無も）', 'やること'],
 };
 const NEW_ITEM_NAME = '新しい項目';
 
