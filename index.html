@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DEFV3SMvzYyaffn3ZzGe2B0noyofQ0pyjQC6zylhg/U='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-19WGGDo0jfH/SnyaBGpptqRi2xQp0D4P8cTHtnHBWgw='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
@@ -198,7 +198,7 @@
 <script>
 'use strict';
 // ---- 定数 ----
-const VERSION = '2026-12-12a'; // sw.js の VERSION と必ず一緒に上げる
+const VERSION = '2026-12-13a'; // sw.js の VERSION と必ず一緒に上げる
 const STORAGE_KEY = 'houmon-info:record';
 const TEMPLATE_KEY = 'houmon-info:template';
 const SCHEMA_VERSION = 1;
@@ -376,6 +376,13 @@ function setBlockRow(rec, blockId, i, value) {
 function insertBlockRow(rec, blockId, afterIndex) {
   const r = cloneRecord(rec);
   r.blocks[blockId].splice(afterIndex + 1, 0, '');
+  return r;
+}
+
+// 1 つの行に入った改行で行を分ける（iPhone の改行キーや、複数行の貼り付け）
+function splitBlockRow(rec, blockId, i, parts) {
+  const r = cloneRecord(rec);
+  r.blocks[blockId].splice(i, 1, ...parts);
   return r;
 }
 
@@ -716,11 +723,30 @@ function commitTemplate(nextTpl, opts) {
 
 function onFormInput(e) {
   const t = e.target;
+  // iPhone の日本語キーボードは改行キーでも keydown が 229 になり、改行が欄に入る。ここで受け直す
+  const hasBreak = !e.isComposing && /[\r\n]/.test(t.value);
   if (t.dataset.field) {
+    if (hasBreak) {
+      t.value = t.value.replace(/[\r\n]+/g, '');
+      commit(setLineField(state, t.dataset.field, t.value));
+      autoGrow(t);
+      const all = Array.from($('form').querySelectorAll('textarea'));
+      const next = all[all.indexOf(t) + 1];
+      if (next) next.focus();
+      return;
+    }
     commit(setLineField(state, t.dataset.field, t.value));
     autoGrow(t);
   } else if (t.dataset.block) {
-    commit(setBlockRow(state, t.dataset.block, Number(t.dataset.index), t.value));
+    const i = Number(t.dataset.index);
+    if (hasBreak) {
+      const parts = t.value.split(/\r?\n|\r/);
+      commit(splitBlockRow(state, t.dataset.block, i, parts), { rerender: true });
+      const last = $('form').querySelector('textarea[data-block="' + t.dataset.block + '"][data-index="' + (i + parts.length - 1) + '"]');
+      if (last) { last.focus(); last.setSelectionRange(last.value.length, last.value.length); }
+      return;
+    }
+    commit(setBlockRow(state, t.dataset.block, i, t.value));
     autoGrow(t);
   }
 }
