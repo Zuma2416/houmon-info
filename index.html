@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z9ewZjigoQHbrhglh/ayVuM9c11G4YiObZYsAP3eDm8='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jtM6nXSdnQGrCxpec8KaBp4VZoD8Qk2+ojSbzu380rk='; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
@@ -203,13 +203,12 @@
 <script>
 'use strict';
 // ---- 定数 ----
-const VERSION = '2026-12-13c'; // sw.js の VERSION と必ず一緒に上げる
+const VERSION = '2026-12-13d'; // sw.js の VERSION と必ず一緒に上げる
 const STORAGE_KEY = 'houmon-info:record';
 const TEMPLATE_KEY = 'houmon-info:template';
 const SCHEMA_VERSION = 2;
 const TEMPLATE_SCHEMA = 2;
 // 初期設定（項目の設定を変えていない人はこれで動く）。順番はこのまま出力する
-const DEFAULT_TITLE = '▼基礎患者情報';
 const DEFAULT_ITEMS = [
   { id: 'todo', label: 'やること（薬セットがあるかなどを含む）', bullet: true },
   { id: 'visitTime', label: '希望訪問時間帯（もしくはデイなどで何時以降訪問可なのか）' },
@@ -226,7 +225,6 @@ const NEW_ITEM_NAME = '新しい項目';
 function createDefaultTemplate() {
   return {
     schema: TEMPLATE_SCHEMA,
-    title: DEFAULT_TITLE,
     items: DEFAULT_ITEMS.map((d) => ({ id: d.id, label: d.label, helpers: (d.helpers || []).slice(), bullet: Boolean(d.bullet) })),
   };
 }
@@ -236,7 +234,7 @@ function normalizeTemplate(raw) {
   // 旧形式（schema 1）の設定は、新しい初期設定に置き換える（2026-12-13 決定）
   if (raw && typeof raw === 'object' && raw.schema === 1) return { tpl: createDefaultTemplate(), broken: false };
   const isStr = (x) => typeof x === 'string';
-  const ok = raw && typeof raw === 'object' && raw.schema === TEMPLATE_SCHEMA && isStr(raw.title) &&
+  const ok = raw && typeof raw === 'object' && raw.schema === TEMPLATE_SCHEMA &&
     Array.isArray(raw.items) && raw.items.length > 0 &&
     raw.items.every((it) => it && isStr(it.id) && it.id && isStr(it.label) && Array.isArray(it.helpers) && it.helpers.every(isStr));
   if (!ok) return { tpl: createDefaultTemplate(), broken: true };
@@ -245,7 +243,6 @@ function normalizeTemplate(raw) {
   return {
     tpl: {
       schema: TEMPLATE_SCHEMA,
-      title: raw.title,
       items: raw.items.map((it) => ({ id: it.id, label: it.label, helpers: it.helpers.filter(Boolean), bullet: Boolean(it.bullet) })),
     },
     broken: false,
@@ -253,7 +250,7 @@ function normalizeTemplate(raw) {
 }
 
 function cloneTemplate(t) {
-  return { schema: t.schema, title: t.title, items: t.items.map((it) => ({ ...it, helpers: it.helpers.slice() })) };
+  return { schema: t.schema, items: t.items.map((it) => ({ ...it, helpers: it.helpers.slice() })) };
 }
 
 function updateItem(t, id, fn) {
@@ -263,7 +260,6 @@ function updateItem(t, id, fn) {
   return r;
 }
 
-const setTitle = (t, title) => ({ ...cloneTemplate(t), title });
 const renameItem = (t, id, name) => updateItem(t, id, (it) => { it.label = name; });
 const setBullet = (t, id, on) => updateItem(t, id, (it) => { it.bullet = on; });
 const setHelper = (t, id, i, value) => updateItem(t, id, (it) => { if (i < it.helpers.length) it.helpers[i] = value; });
@@ -392,7 +388,6 @@ function itemLines(item, rows) {
 
 function buildOutputText(rec, tpl) {
   const out = [];
-  if (tpl.title.trim()) out.push(tpl.title.trim(), '');
   tpl.items.forEach((it, idx) => {
     if (idx > 0) out.push('');
     out.push('●' + it.label);
@@ -560,13 +555,6 @@ function renderSettings(tpl) {
   const root = $('settings');
   root.textContent = '';
   root.append(el('h2', 'set-title', '項目の設定'), el('p', 'note', '変更はすぐこの端末に保存されます。'));
-  const head = el('div', 'set-item');
-  head.append(el('span', 'hlabel', '一番上の見出し'));
-  const title = makeInput(tpl.title);
-  title.dataset.title = '1';
-  title.setAttribute('aria-label', '一番上の見出し');
-  head.append(title);
-  root.append(head);
 
   const sec = el('section', 'set-sec');
   sec.append(el('h3', '', '項目（この順番で出ます）'));
@@ -773,8 +761,7 @@ function onSettingsInput(e) {
   const t = e.target;
   if (t.dataset.bullet) return;
   const v = t.value.replace(/\s*[\r\n]+\s*/g, ' ').trim();
-  if (t.dataset.title) commitTemplate(setTitle(tpl, v));
-  else if (t.dataset.name) { if (v) commitTemplate(renameItem(tpl, t.dataset.name, v)); }
+  if (t.dataset.name) { if (v) commitTemplate(renameItem(tpl, t.dataset.name, v)); }
   else if (t.dataset.hfor) commitTemplate(setHelper(tpl, t.dataset.hfor, Number(t.dataset.hi), v));
 }
 
